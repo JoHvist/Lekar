@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kurera Quiz — Äkta eller AI?</title>
+  <style>
+    :root {
+      --bg-1: #090d1a;
+      --bg-2: #11182c;
+      --panel: rgba(15, 23, 42, 0.85);
+      --card: rgba(255, 255, 255, 0.05);
+      --card-strong: rgba(255, 255, 255, 0.1);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --real: #22c55e;
+      --ai: #a855f7;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #172244 0%, var(--bg-2) 45%, var(--bg-1) 100%);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    button, select {
+      font-family: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 22px;
+      background: rgba(9, 13, 26, 0.9);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .header h1 {
+      font-size: 1.35rem;
+      font-weight: 900;
+    }
+
+    .stats-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--card-strong);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .unsaved-badge {
+      display: none;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .unsaved-badge.show { display: inline-flex; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card-strong);
+      font-weight: 700;
+      font-size: 0.92rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-save {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #052e16;
+      border: none;
+      padding: 10px 22px;
+      font-weight: 900;
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.35);
+    }
+    .btn-save:hover { filter: brightness(1.08); background: linear-gradient(135deg, #22c55e, #16a34a); }
+
+    .btn-small {
+      padding: 5px 9px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+
+    /* Main Split Layout */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(420px, 44%) 1fr;
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .col-left {
+      border-right: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .col-toolbar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.7);
+      flex-shrink: 0;
+    }
+
+    .col-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 32px;
+    }
+
+    /* Round Cards */
+    .rounds-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .round-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .round-card.invalid {
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .round-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .round-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .round-num {
+      font-weight: 900;
+      font-size: 0.95rem;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: var(--card-strong);
+    }
+
+    .mode-tag {
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 8px;
+      text-transform: uppercase;
+    }
+    .mode-tag.single { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }
+    .mode-tag.duel { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+
+    .act-select {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .act-select option { background: #0f172a; color: #f8fafc; }
+
+    .round-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .slots-row {
+      display: grid;
+      gap: 10px;
+    }
+    .slots-row.single { grid-template-columns: 1fr; }
+    .slots-row.duel { grid-template-columns: 1fr 1fr; }
+
+    .img-slot {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      background: #090d1a;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .img-slot:hover { border-color: var(--accent); }
+    .img-slot.picking {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+    }
+
+    .img-slot img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      display: block;
+    }
+
+    .slot-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 7px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 40%, rgba(0,0,0,0.68) 100%);
+      pointer-events: none;
+    }
+
+    .slot-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slot-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .type-pill {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    .type-pill.real { background: #16a34a; color: #fff; }
+    .type-pill.ai { background: #7e22ce; color: #fff; }
+
+    .letter-pill {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 900;
+      background: #f59e0b;
+      color: #1c1917;
+    }
+    .letter-pill.b { background: #38bdf8; color: #082f49; }
+
+    .replace-hint {
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #bae6fd;
+      font-size: 0.72rem;
+    }
+
+    .warn-text {
+      font-size: 0.8rem;
+      color: #fca5a5;
+      font-weight: 700;
+    }
+
+    /* Library Column */
+    .picking-banner {
+      display: none;
+      padding: 11px 16px;
+      background: rgba(56, 189, 248, 0.18);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.45);
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #e0f2fe;
+      flex-shrink: 0;
+    }
+    .picking-banner.show { display: flex; }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .filter-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .library-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 12px;
+    }
+
+    .lib-tile {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      background: #090d1a;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .lib-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .lib-tile.used {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    .lib-tile img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      display: block;
+    }
+
+    .lib-footer {
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.92);
+    }
+
+    .lib-top-left {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .lib-zoom-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(9, 13, 26, 0.78);
+      font-size: 0.78rem;
+    }
+    .lib-zoom-btn:hover { background: #2563eb; }
+
+    .used-pill {
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(245, 158, 11, 0.9);
+      color: #1c1917;
+      font-size: 0.68rem;
+      font-weight: 900;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      padding: 14px 24px;
+      border-radius: 14px;
+      background: #16a34a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 1rem;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.error { background: #dc2626; }
+
+    /* Preview modal */
+    .preview-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 7, 15, 0.88);
+      backdrop-filter: blur(6px);
+      z-index: 80;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 14px;
+      padding: 24px;
+    }
+    .preview-backdrop.open { display: flex; }
+    .preview-backdrop img {
+      height: 76vh;
+      max-width: 90vw;
+      object-fit: contain;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+    }
+
+    @media (max-width: 950px) {
+      .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .col-left { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-left">
+        <h1>✏️ Kurera Quiz</h1>
+        <span id="stats-pill" class="stats-pill"></span>
+        <span id="unsaved-badge" class="unsaved-badge">● Osparade ändringar</span>
+      </div>
+      <div class="header-right">
+        <a href="index.html" class="btn">← Tillbaka till spelet</a>
+        <button class="btn btn-save" onclick="saveToServer()">💾 Spara till TV:n</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- LEFT: CURATED ROUNDS -->
+      <section class="col col-left">
+        <div class="col-toolbar">
+          <strong style="font-size: 0.95rem;">Dina frågor i ordning</strong>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-small" onclick="addNewRound('single')">+ Äkta/AI</button>
+            <button class="btn btn-small" onclick="addNewRound('duel')">+ Duell (A/B)</button>
+          </div>
+        </div>
+        <div class="col-scroll">
+          <div id="rounds-list" class="rounds-list"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: IMAGE LIBRARY -->
+      <section class="col">
+        <div id="picking-banner" class="picking-banner">
+          <span id="picking-text"></span>
+          <button class="btn btn-small" onclick="cancelPicking()">Avbryt byte</button>
+        </div>
+        <div class="col-toolbar">
+          <div class="filter-group">
+            <button id="f-all" class="filter-btn active" onclick="setFilter('all')">Alla (600)</button>
+            <button id="f-real" class="filter-btn" onclick="setFilter('real')">✅ Äkta (120)</button>
+            <button id="f-ai" class="filter-btn" onclick="setFilter('ai')">🤖 AI (480)</button>
+            <label class="checkbox-label" style="margin-left:6px;">
+              <input id="hide-used" type="checkbox" onchange="renderLibrary()" />
+              Dölj använda
+            </label>
+          </div>
+          <select id="sort-select" class="act-select" onchange="renderLibrary()">
+            <option value="mos-desc">Svårast först (högst verklighetspoäng)</option>
+            <option value="mos-asc">Lättast först (lägst verklighetspoäng)</option>
+            <option value="random">Slumpa ordning</option>
+            <option value="id">Sortera på ID</option>
+          </select>
+        </div>
+        <div class="col-scroll">
+          <div id="library-grid" class="library-grid"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="preview-modal" class="preview-backdrop" onclick="closePreview()">
+    <img id="preview-img" src="" alt="Förhandsvisning" />
+    <div id="preview-caption" style="font-weight:700; color:#e2e8f0;"></div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const allImages = window.RAISE_DATA.allImages;
+    const byId = Object.fromEntries(allImages.map(x => [x.id, x]));
+    let rounds = JSON.parse(JSON.stringify(window.RAISE_DATA.curatedRounds));
+    let filterType = 'all';
+    let picking = null; // { roundIdx, slot: 'image' | 'imageA' | 'imageB' }
+    let dirty = false;
+    let randomOrderMap = new Map();
+
+    function markDirty() {
+      dirty = true;
+      document.getElementById('unsaved-badge').classList.add('show');
+    }
+
+    function getUsedIds() {
+      const s = new Set();
+      for (const r of rounds) {
+        if (r.mode === 'single' && r.image) s.add(r.image.id);
+        if (r.mode === 'duel') {
+          if (r.imageA) s.add(r.imageA.id);
+          if (r.imageB) s.add(r.imageB.id);
+        }
+      }
+      return s;
+    }
+
+    function updateStats() {
+      const singles = rounds.filter(r => r.mode === 'single').length;
+      const duels = rounds.filter(r => r.mode === 'duel').length;
+      document.getElementById('stats-pill').textContent =
+        `${rounds.length} frågor · ${singles} Äkta/AI · ${duels} Dueller`;
+    }
+
+    function renderRounds() {
+      updateStats();
+      const list = document.getElementById('rounds-list');
+      list.innerHTML = rounds.map((r, idx) => {
+        const isDuel = r.mode === 'duel';
+        const duelInvalid = isDuel && r.imageA.isReal === r.imageB.isReal;
+        const acts = ['Uppvärmning', 'Duellen', 'Finalen'];
+        const actOptions = acts.map(a => `<option value="${a}" ${r.act === a ? 'selected' : ''}>${a}</option>`).join('');
+
+        const slotsHtml = isDuel
+          ? renderSlot(idx, 'imageA', r.imageA, 'A') + renderSlot(idx, 'imageB', r.imageB, 'B')
+          : renderSlot(idx, 'image', r.image, null);
+
+        return `
+          <div class="round-card ${duelInvalid ? 'invalid' : ''}">
+            <div class="round-head">
+              <div class="round-meta">
+                <span class="round-num">#${idx + 1}</span>
+                <span class="mode-tag ${r.mode}">${isDuel ? '⚔️ Duell' : '🔍 Äkta/AI'}</span>
+                <select class="act-select" onchange="changeAct(${idx}, this.value)">${actOptions}</select>
+              </div>
+              <div class="round-actions">
+                ${isDuel ? `<button class="btn btn-small" title="Byt plats A och B" onclick="swapDuel(${idx})">⇄ A/B</button>` : ''}
+                <button class="btn btn-small" title="Flytta upp" ${idx === 0 ? 'disabled' : ''} onclick="moveRound(${idx}, -1)">↑</button>
+                <button class="btn btn-small" title="Flytta ner" ${idx === rounds.length - 1 ? 'disabled' : ''} onclick="moveRound(${idx}, 1)">↓</button>
+                <button class="btn btn-small btn-danger" title="Ta bort fråga" onclick="deleteRound(${idx})">🗑</button>
+              </div>
+            </div>
+            <div class="slots-row ${r.mode}">${slotsHtml}</div>
+            ${duelInvalid ? '<div class="warn-text">⚠️ En duell måste ha en ÄKTA och en AI-bild! Byt ut en av bilderna.</div>' : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSlot(roundIdx, slotKey, img, letter) {
+      const isPicking = picking && picking.roundIdx === roundIdx && picking.slot === slotKey;
+      return `
+        <div class="img-slot ${isPicking ? 'picking' : ''}" onclick="startPicking(${roundIdx}, '${slotKey}')">
+          <img src="${img.path}" alt="${img.id}" loading="lazy" />
+          <div class="slot-overlay">
+            <div class="slot-top">
+              <span class="type-pill ${img.isReal ? 'real' : 'ai'}">${img.isReal ? 'ÄKTA' : 'AI'}</span>
+              ${letter ? `<span class="letter-pill ${letter === 'B' ? 'b' : ''}">BILD ${letter}</span>` : ''}
+            </div>
+            <div class="slot-bottom">
+              <span>Poäng: ${Math.round(img.mos)}/100</span>
+              <span class="replace-hint">${isPicking ? 'Välj till höger →' : 'Klicka för att byta'}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function startPicking(roundIdx, slotKey) {
+      picking = { roundIdx, slot: slotKey };
+      const r = rounds[roundIdx];
+      const currentImg = r[slotKey];
+      const label = slotKey === 'image' ? '' : (slotKey === 'imageA' ? ' (Bild A)' : ' (Bild B)');
+      document.getElementById('picking-text').textContent =
+        `Klicka på en bild nedan för att byta ut Fråga #${roundIdx + 1}${label}`;
+      document.getElementById('picking-banner').classList.add('show');
+
+      // In Duel mode, auto-filter to the same type (Real or AI) to keep duel valid
+      if (r.mode === 'duel') {
+        setFilter(currentImg.isReal ? 'real' : 'ai', false);
+      }
+      renderRounds();
+      renderLibrary();
+    }
+
+    function cancelPicking() {
+      picking = null;
+      document.getElementById('picking-banner').classList.remove('show');
+      renderRounds();
+    }
+
+    function selectLibraryImage(imgId) {
+      const img = byId[imgId];
+      if (!img) return;
+      if (picking) {
+        rounds[picking.roundIdx][picking.slot] = img;
+        markDirty();
+        cancelPicking();
+        renderLibrary();
+        showToast(`Bild utbytt till ${img.id} (${img.isReal ? 'Äkta' : 'AI'})`);
+      } else {
+        // Add as a new single question at the end
+        rounds.push({ mode: 'single', act: 'Uppvärmning', image: img });
+        markDirty();
+        renderRounds();
+        renderLibrary();
+        showToast(`Lade till ${img.id} som Fråga #${rounds.length}`);
+      }
+    }
+
+    function addNewRound(mode) {
+      const used = getUsedIds();
+      const availReal = allImages.find(x => x.isReal && !used.has(x.id)) || allImages.find(x => x.isReal);
+      const availAi = allImages.find(x => !x.isReal && !used.has(x.id)) || allImages.find(x => !x.isReal);
+      if (mode === 'single') {
+        rounds.push({ mode: 'single', act: 'Uppvärmning', image: availAi });
+      } else {
+        rounds.push({ mode: 'duel', act: 'Duellen', imageA: availReal, imageB: availAi });
+      }
+      markDirty();
+      renderRounds();
+      renderLibrary();
+      // Scroll left column to bottom
+      const scroller = document.querySelector('.col-left .col-scroll');
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+
+    function changeAct(idx, val) {
+      rounds[idx].act = val;
+      markDirty();
+    }
+
+    function swapDuel(idx) {
+      const r = rounds[idx];
+      const tmp = r.imageA;
+      r.imageA = r.imageB;
+      r.imageB = tmp;
+      markDirty();
+      renderRounds();
+    }
+
+    function moveRound(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= rounds.length) return;
+      const tmp = rounds[idx];
+      rounds[idx] = rounds[target];
+      rounds[target] = tmp;
+      if (picking && picking.roundIdx === idx) picking.roundIdx = target;
+      markDirty();
+      renderRounds();
+    }
+
+    function deleteRound(idx) {
+      if (rounds.length <= 1) {
+        showToast('Quizet måste ha minst 1 fråga!', true);
+        return;
+      }
+      rounds.splice(idx, 1);
+      if (picking) cancelPicking();
+      markDirty();
+      renderRounds();
+      renderLibrary();
+    }
+
+    function setFilter(type, shouldRender = true) {
+      filterType = type;
+      document.getElementById('f-all').classList.toggle('active', type === 'all');
+      document.getElementById('f-real').classList.toggle('active', type === 'real');
+      document.getElementById('f-ai').classList.toggle('active', type === 'ai');
+      if (shouldRender) renderLibrary();
+    }
+
+    function renderLibrary() {
+      const used = getUsedIds();
+      const hideUsed = document.getElementById('hide-used').checked;
+      const sortMode = document.getElementById('sort-select').value;
+
+      let list = allImages.filter(img => {
+        if (filterType === 'real' && !img.isReal) return false;
+        if (filterType === 'ai' && img.isReal) return false;
+        if (hideUsed && used.has(img.id)) return false;
+        return true;
+      });
+
+      if (sortMode === 'mos-desc') {
+        list.sort((a, b) => b.mos - a.mos);
+      } else if (sortMode === 'mos-asc') {
+        list.sort((a, b) => a.mos - b.mos);
+      } else if (sortMode === 'id') {
+        list.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+      } else if (sortMode === 'random') {
+        if (randomOrderMap.size === 0) {
+          allImages.forEach(x => randomOrderMap.set(x.id, Math.random()));
+        }
+        list.sort((a, b) => randomOrderMap.get(a.id) - randomOrderMap.get(b.id));
+      }
+
+      const grid = document.getElementById('library-grid');
+      grid.innerHTML = list.map(img => {
+        const isUsed = used.has(img.id);
+        return `
+          <div class="lib-tile ${isUsed ? 'used' : ''}" onclick="selectLibraryImage('${img.id}')">
+            <img src="${img.path}" alt="${img.id}" loading="lazy" />
+            <div class="lib-top-left">
+              <span class="type-pill ${img.isReal ? 'real' : 'ai'}">${img.isReal ? 'ÄKTA' : 'AI'}</span>
+              ${isUsed ? '<span class="used-pill">I QUIZ</span>' : ''}
+            </div>
+            <button class="lib-zoom-btn" title="Förhandsgranska" onclick="event.stopPropagation(); openPreview('${img.id}')">🔍</button>
+            <div class="lib-footer">
+              <span>${img.id}</span>
+              <span>Poäng: <strong>${Math.round(img.mos)}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openPreview(imgId) {
+      const img = byId[imgId];
+      document.getElementById('preview-img').src = img.path;
+      document.getElementById('preview-caption').textContent =
+        `${img.id} · ${img.isReal ? '✅ Äkta foto' : '🤖 AI-genererad'} · Verklighetspoäng: ${Math.round(img.mos)} / 100`;
+      document.getElementById('preview-modal').classList.add('open');
+    }
+
+    function closePreview() {
+      document.getElementById('preview-modal').classList.remove('open');
+    }
+
+    async function saveToServer() {
+      // Validate duels
+      const badIdx = rounds.findIndex(r => r.mode === 'duel' && r.imageA.isReal === r.imageB.isReal);
+      if (badIdx !== -1) {
+        showToast(`Fråga #${badIdx + 1} är en duell men har två likadana bildtyper!`, true);
+        return;
+      }
+      // Try saving directly to local server first (works automatically when Starta_Lek.bat is running)
+      if (location.protocol.startsWith('http')) {
+        try {
+          const res = await fetch('/api/save-curated', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ curatedRounds: rounds })
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            dirty = false;
+            document.getElementById('unsaved-badge').classList.remove('show');
+            showToast(`✅ Sparat (${data.count} frågor)! Ladda om på TV:n så visas ditt nya quiz.`);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // Fallback when opened directly as a local file (no server running): save/download data.js
+      const fileContent =
+        '// Automatiskt genererad och sparad från RAISE-datasetet\n' +
+        'window.RAISE_DATA = ' + JSON.stringify({
+          curatedRounds: rounds,
+          allImages: allImages
+        }) + ';\n';
+
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: 'data.js',
+            types: [{ description: 'JavaScript', accept: { 'text/javascript': ['.js'] } }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(fileContent);
+          await writable.close();
+          dirty = false;
+          document.getElementById('unsaved-badge').classList.remove('show');
+          showToast(`✅ Sparat direkt till data.js (${rounds.length} frågor)!`);
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      const blob = new Blob([fileContent], { type: 'text/javascript;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'data.js';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      dirty = false;
+      document.getElementById('unsaved-badge').classList.remove('show');
+      showToast('Laddade ner data.js — ersätt j:\\Lekar\\data.js med den nya filen.');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast show' + (isError ? ' error' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closePreview();
+        if (picking) cancelPicking();
+      }
+    });
+
+    window.addEventListener('beforeunload', e => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    renderRounds();
+    renderLibrary();
+  </script>
+</body>
+</html>
